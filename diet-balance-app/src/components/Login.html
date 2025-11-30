@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Balancing Diets & Detecting Nutrient Deficits</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#0ea5ff; --muted:#9aa6b2;
+      --success:#10b981; --danger:#ef4444; --glass: rgba(255,255,255,0.04);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#081022 0%, #071627 60%); color:#e6eef5; -webkit-font-smoothing:antialiased;
+      min-height:100vh; padding:24px;
+    }
+    .container{max-width:1100px; margin:0 auto;}
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px;
+    }
+    header h1{font-size:20px; margin:0; letter-spacing:0.2px}
+    header .sub{color:var(--muted); font-size:13px}
+    .grid{display:grid; grid-template-columns: 320px 1fr; gap:18px;}
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      padding:18px; border-radius:var(--radius); box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .menu{display:flex; flex-direction:column; gap:12px}
+    .btn{display:inline-block; padding:8px 12px; border-radius:10px; cursor:pointer; background:var(--accent); color:#012; font-weight:600; border:none}
+    .btn-ghost{background:transparent; border:1px solid rgba(255,255,255,0.04); color:var(--muted)}
+    .small{font-size:13px; padding:6px 8px}
+    label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+    input, select, textarea{width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit}
+    .list{display:flex; flex-direction:column; gap:10px; margin-top:8px}
+    .food-item{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px; border-radius:8px; background:var(--glass)}
+    .row{display:flex; gap:10px; align-items:center}
+    .muted{color:var(--muted); font-size:13px}
+    .progress{height:10px; background: rgba(255,255,255,0.04); border-radius:999px; overflow:hidden}
+    .progress > i{display:block; height:100%; background: linear-gradient(90deg,var(--accent), #7dd3fc)}
+    .critical{color:var(--danger); font-weight:700}
+    .ok{color:var(--success); font-weight:700}
+    .nav{display:flex; gap:8px; margin-top:6px}
+    .tabs{display:flex; gap:6px; margin-bottom:10px}
+    .tab{padding:8px 10px; border-radius:10px; cursor:pointer}
+    .tab.active{background:rgba(255,255,255,0.03)}
+    .footer{margin-top:12px; font-size:13px; color:var(--muted)}
+    .dashboard-grid{display:grid; grid-template-columns: 1fr 320px; gap:14px}
+    table{width:100%; border-collapse:collapse;}
+    td, th{padding:8px; border-bottom:1px dashed rgba(255,255,255,0.02); font-size:14px}
+    th{color:var(--muted); text-align:left; font-weight:600}
+    .danger-bg{background: linear-gradient(90deg, rgba(239,68,68,0.08), transparent); padding:8px; border-radius:8px}
+    .success-bg{background: linear-gradient(90deg, rgba(16,185,129,0.06), transparent); padding:8px; border-radius:8px}
+    .action-row{display:flex; gap:8px; align-items:center}
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr; }
+      .dashboard-grid{grid-template-columns:1fr}
+    }
+    /* small helpers */
+    .chip{padding:6px 8px; border-radius:999px; background:rgba(255,255,255,0.03); font-size:13px}
+    .center{display:flex; align-items:center; justify-content:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>FEDF-PS23 • Balancing Diets & Detecting Nutrient Deficits</h1>
+        <div class="sub">Analyze dietary habits, detect nutrient deficiencies, and provide recommendations.</div>
+      </div>
+      <div class="row">
+        <div id="userArea" class="muted">Not signed in</div>
+        <button id="btnOpenAuth" class="btn small">Sign In / Sign Up</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left menu -->
+      <div class="card">
+        <div class="menu">
+          <div class="tabs" id="mainTabs">
+            <div class="tab active" data-tab="dashboard">User Dashboard</div>
+            <div class="tab" data-tab="fooddb">Food Database</div>
+            <div class="tab" data-tab="reports">Reports</div>
+            <div class="tab" data-tab="admin">Admin</div>
+          </div>
+
+          <div id="tabContent">
+            <!-- DASHBOARD -->
+            <div data-content="dashboard">
+              <div class="muted">Quick actions</div>
+              <div style="margin-top:8px" class="row">
+                <select id="ageGroup">
+                  <option value="child">Child (4-8y)</option>
+                  <option value="adolescent">Adolescent (9-18y)</option>
+                  <option value="adult">Adult (19-50y)</option>
+                </select>
+                <button id="btnAddMeal" class="btn small">Add Meal</button>
+              </div>
+
+              <div style="margin-top:14px">
+                <div class="muted">Today's intake</div>
+                <div class="list" id="nutrientTotals">
+                  <!-- generated -->
+                </div>
+              </div>
+
+              <div style="margin-top:12px">
+                <div class="muted">Recent meals</div>
+                <div id="recentMeals" class="list"></div>
+              </div>
+            </div>
+
+            <!-- FOOD DB -->
+            <div data-content="fooddb" style="display:none;">
+              <div class="muted">Browse foods / add custom foods</div>
+              <div style="margin-top:8px">
+                <div style="display:flex; gap:8px;">
+                  <input id="searchFood" placeholder="Search food..." />
+                  <button id="btnSearchFood" class="btn small">Search</button>
+                </div>
+              </div>
+              <div id="foodList" class="list" style="margin-top:12px; max-height:400px; overflow:auto;"></div>
+            </div>
+
+            <!-- REPORTS -->
+            <div data-content="reports" style="display:none;">
+              <div class="muted">Reports & export</div>
+              <div style="margin-top:8px;">
+                <button id="btnExport" class="btn small">Export Today's Report (JSON)</button>
+                <div class="footer">You can extend export to CSV / PDF on the server.</div>
+              </div>
+            </div>
+
+            <!-- ADMIN -->
+            <div data-content="admin" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div class="muted">Admin controls (protected)</div>
+                <div class="chip" id="adminStatus">Locked</div>
+              </div>
+
+              <div style="margin-top:12px">
+                <label>New food / edit</label>
+                <input id="foodName" placeholder="Food name (e.g. Boiled egg)" />
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                  <input id="foodCalories" placeholder="kcal per serving" />
+                  <input id="foodProtein" placeholder="protein (g)" />
+                  <input id="foodIron" placeholder="iron (mg)" />
+                  <input id="foodCalcium" placeholder="calcium (mg)" />
+                  <input id="foodVitaminC" placeholder="vitamin C (mg)" />
+                  <input id="foodVitaminA" placeholder="vitamin A (µg)" />
+                </div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button id="btnSaveFood" class="btn small">Save Food</button>
+                  <button id="btnClearFood" class="btn-ghost small">Clear</button>
+                </div>
+              </div>
+              <div style="margin-top:12px">
+                <div class="muted">Recommendation text (shown when nutrient low)</div>
+                <textarea id="recText" rows="3" placeholder="e.g. For low iron: consume iron-rich foods and vitamin C to aid absorption"></textarea>
+                <div style="margin-top:8px">
+                  <button id="btnSaveRec" class="btn small">Save Recommendations</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Right content -->
+      <div>
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div class="muted">Welcome</div>
+              <h2 id="greeting">Please sign in to see personalized plans</h2>
+            </div>
+            <div class="muted">Today: <span id="todayStr"></span></div>
+          </div>
+        </div>
+
+        <div style="height:14px"></div>
+
+        <div class="card dashboard-grid">
+          <div>
+            <h3 style="margin-top:0">Diet input & nutrient analysis</h3>
+            <div class="muted">Add meals from the food database and track totals.</div>
+
+            <div style="margin-top:12px;">
+              <div style="display:flex; gap:8px; align-items:center;">
+                <select id="foodSelect" style="min-width:220px;"></select>
+                <input id="servings" type="number" min="0.1" step="0.1" placeholder="servings (1 = default)" style="width:120px" />
+                <button id="btnAddToDay" class="btn small">Add to today</button>
+                <button id="btnClearDay" class="btn-ghost small">Clear day</button>
+              </div>
+            </div>
+
+            <div style="margin-top:18px">
+              <table>
+                <thead><tr><th>Meal</th><th>Serving</th><th>kcal</th><th>Protein(g)</th><th>Iron(mg)</th><th>VitC(mg)</th><th>Calcium(mg)</th><th>Actions</th></tr></thead>
+                <tbody id="mealsTable"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h4 style="margin:0 0 6px 0">Nutrient summary</h4>
+            <div class="muted">Compare today's intake with Recommended Daily Intake (RDI)</div>
+
+            <div style="margin-top:12px" id="summaryArea">
+              <!-- generated by JS -->
+            </div>
+            <div style="margin-top:12px">
+              <h4 style="margin:6px 0">Deficiency alerts</h4>
+              <div id="alerts"></div>
+            </div>
+
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">How it works</h3>
+          <p class="muted" style="margin:0">This front-end demo stores a small food composition database in your browser. The app sums nutrients from recorded meals and compares with simple RDI values for different age groups to highlight likely deficits and show suggestions. For clinical accuracy integrate a verified food composition dataset (e.g. USDA FoodData Central) and consult health professionals.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="height:24px"></div>
+    <footer class="muted center">Demo app • Data stored locally in your browser</footer>
+  </div>
+
+  <!-- Auth modal (simple) -->
+  <div id="authModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.7); align-items:center; justify-content:center;">
+    <div style="width:420px; max-width:96%; background:#06111b; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.03)">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0">Sign in / Sign up</h3>
+        <button id="closeAuth" class="btn-ghost small">Close</button>
+      </div>
+      <div style="margin-top:12px">
+        <label>Mode</label>
+        <div style="display:flex; gap:8px;">
+          <button id="modeSignIn" class="tab active">Sign in</button>
+          <button id="modeSignUp" class="tab">Sign up</button>
+        </div>
+        <div style="margin-top:10px">
+          <label>Email</label><input id="authEmail" />
+          <label style="margin-top:8px">Password</label><input id="authPass" type="password" />
+          <div style="margin-top:10px; display:flex; gap:8px;">
+            <button id="btnAuthGo" class="btn">Go</button>
+            <button id="btnGuest" class="btn-ghost">Continue as Guest</button>
+          </div>
+          <div id="authMsg" class="muted" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***********************
+     Simple single-file app logic
+    ***********************/
+    const sampleFoods = [
+      { id: idGen(), name:'Boiled egg (1 medium)', kcal:78, protein:6.5, iron:0.6, calcium:25, vitaminC:0, vitaminA:64 },
+      { id: idGen(), name:'Boiled rice (1 cup)', kcal:205, protein:4.3, iron:0.4, calcium:16, vitaminC:0, vitaminA:0 },
+      { id: idGen(), name:'Apple (1 medium)', kcal:95, protein:0.5, iron:0.2, calcium:11, vitaminC:8.4, vitaminA:98 },
+      { id: idGen(), name:'Spinach (100g, cooked)', kcal:23, protein:2.9, iron:3.6, calcium:99, vitaminC:28, vitaminA:469 },
+      { id: idGen(), name:'Milk (250ml)', kcal:122, protein:8, iron:0, calcium:300, vitaminC:1, vitaminA:149 },
+      { id: idGen(), name:'Lentils (1 cup cooked)', kcal:230, protein:18, iron:6.6, calcium:38, vitaminC:3.6, vitaminA:8 }
+    ];
+
+    const defaultRecommendations = {
+      iron: 'Eat iron-rich foods (lentils, spinach, eggs, lean meats). Pair with vitamin C sources (oranges, tomatoes) to improve absorption.',
+      protein: 'Include good protein sources across the day: eggs, dairy, legumes, chicken, tofu.',
+      vitaminC: 'Add fruits/vegetables high in vitamin C such as citrus, strawberries, bell peppers.',
+      calcium: 'Milk, yogurt, leafy greens, fortified foods are good sources of calcium.',
+      vitaminA: 'Include orange/yellow vegetables (carrots, sweet potato) and leafy greens.'
+    };
+
+    // RDIs (simplified examples) - these are approximate illustrative numbers
+    const RDI = {
+      child: { kcal:1600, protein:19, iron:10, vitaminC:25, calcium:700, vitaminA:400 },
+      adolescent: { kcal:2200, protein:46, iron:15, vitaminC:65, calcium:1000, vitaminA:600 },
+      adult: { kcal:2000, protein:50, iron:18, vitaminC:75, calcium:1000, vitaminA:700 }
+    };
+
+    // state
+    let foods = load('foodDB') || sampleFoods;
+    let recommendations = load('recommendations') || defaultRecommendations;
+    let users = load('users') || {}; // email -> {pass, displayName}
+    let sessions = {}; // not persisted; current user info
+    let todayKey = () => {
+      const d = new Date(); return d.toISOString().slice(0,10);
+    };
+
+    // helpers
+    function idGen(){ return 'f'+Math.random().toString(36).slice(2,9) }
+    function save(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+    function load(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch(e){return null}}
+
+    // DOM refs
+    const btnOpenAuth = document.getElementById('btnOpenAuth');
+    const authModal = document.getElementById('authModal');
+    const closeAuth = document.getElementById('closeAuth');
+    const modeSignIn = document.getElementById('modeSignIn');
+    const modeSignUp = document.getElementById('modeSignUp');
+    const btnAuthGo = document.getElementById('btnAuthGo');
+    const btnGuest = document.getElementById('btnGuest');
+    const authEmail = document.getElementById('authEmail');
+    const authPass = document.getElementById('authPass');
+    const authMsg = document.getElementById('authMsg');
+    const userArea = document.getElementById('userArea');
+    const greeting = document.getElementById('greeting');
+    const todayStr = document.getElementById('todayStr');
+    const mainTabs = document.getElementById('mainTabs');
+    const tabContent = document.getElementById('tabContent');
+    const foodSelect = document.getElementById('foodSelect');
+    const btnAddToDay = document.getElementById('btnAddToDay');
+    const servingsInput = document.getElementById('servings');
+    const mealsTable = document.getElementById('mealsTable');
+    const nutrientTotals = document.getElementById('nutrientTotals');
+    const recentMeals = document.getElementById('recentMeals');
+    const ageGroupSelect = document.getElementById('ageGroup');
+    const summaryArea = document.getElementById('summaryArea');
+    const alertsDiv = document.getElementById('alerts');
+    const foodList = document.getElementById('foodList');
+    const searchFood = document.getElementById('searchFood');
+    const btnSearchFood = document.getElementById('btnSearchFood');
+    const btnExport = document.getElementById('btnExport');
+    const btnAddMeal = document.getElementById('btnAddMeal');
+    const btnClearDay = document.getElementById('btnClearDay');
+
+    // admin elements
+    const adminStatus = document.getElementById('adminStatus');
+    const foodName = document.getElementById('foodName');
+    const foodCalories = document.getElementById('foodCalories');
+    const foodProtein = document.getElementById('foodProtein');
+    const foodIron = document.getElementById('foodIron');
+    const foodCalcium = document.getElementById('foodCalcium');
+    const foodVitaminC = document.getElementById('foodVitaminC');
+    const foodVitaminA = document.getElementById('foodVitaminA');
+    const btnSaveFood = document.getElementById('btnSaveFood');
+    const btnClearFood = document.getElementById('btnClearFood');
+    const recText = document.getElementById('recText');
+    const btnSaveRec = document.getElementById('btnSaveRec');
+
+    // initial setup
+    document.getElementById('todayStr').innerText = (new Date()).toLocaleDateString();
+    renderFoodOptions();
+    renderFoodList();
+    renderSummary();
+
+    // Tab switching
+    mainTabs.addEventListener('click', (ev)=>{
+      const t = ev.target.closest('.tab');
+      if(!t) return;
+      [...mainTabs.querySelectorAll('.tab')].forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      const tab = t.dataset.tab;
+      [...tabContent.querySelectorAll('[data-content]')].forEach(el=>{
+        el.style.display = el.getAttribute('data-content')===tab ? '' : 'none';
+      });
+    });
+
+    // AUTH modal
+    btnOpenAuth.addEventListener('click', ()=>authModal.style.display='flex');
+    closeAuth.addEventListener('click', ()=>authModal.style.display='none');
+    modeSignIn.addEventListener('click', ()=>{ modeSignIn.classList.add('active'); modeSignUp.classList.remove('active'); });
+    modeSignUp.addEventListener('click', ()=>{ modeSignUp.classList.add('active'); modeSignIn.classList.remove('active'); });
+
+    btnAuthGo.addEventListener('click', ()=>{
+      const email = authEmail.value.trim().toLowerCase();
+      const pass = authPass.value;
+      const isSignUp = modeSignUp.classList.contains('active');
+      if(!email || !pass){ authMsg.innerText='Please enter email and password'; return; }
+      if(isSignUp){
+        if(users[email]){ authMsg.innerText='Email already registered. Sign in instead.'; return; }
+        users[email] = { pass, displayName: email.split('@')[0] || email };
+        save('users', users);
+        startSession(email);
+        authModal.style.display='none';
+        authMsg.innerText='';
+      } else {
+        if(!users[email] || users[email].pass !== pass){ authMsg.innerText='Invalid credentials'; return; }
+        startSession(email);
+        authModal.style.display='none';
+        authMsg.innerText='';
+      }
+    });
+
+    btnGuest.addEventListener('click', ()=>{
+      startSession('guest@local'); authModal.style.display='none';
+    });
+
+    function startSession(email){
+      const u = users[email] || { displayName: 'Guest' };
+      sessions.user = { email, displayName: u.displayName || email };
+      userArea.innerText = 'Signed in: ' + sessions.user.displayName;
+      greeting.innerText = 'Hello, ' + sessions.user.displayName;
+      if(email === 'admin@local') {
+        adminStatus.innerText = 'Unlocked';
+      } else {
+        adminStatus.innerText = 'Locked';
+      }
+      loadDay(); renderSummary(); renderFoodList();
+    }
+
+    // Food database & admin
+    btnSaveFood.addEventListener('click', ()=>{
+      if(adminStatus.innerText !== 'Unlocked') { alert('Admin locked. Sign in as admin@local with any password to unlock for demo.'); return; }
+      const name = foodName.value.trim(); if(!name){ alert('Enter food name'); return; }
+      const item = {
+        id: idGen(), name,
+        kcal: Number(foodCalories.value) || 0,
+        protein: Number(foodProtein.value) || 0,
+        iron: Number(foodIron.value) || 0,
+        calcium: Number(foodCalcium.value) || 0,
+        vitaminC: Number(foodVitaminC.value) || 0,
+        vitaminA: Number(foodVitaminA.value) || 0
+      };
+      foods.push(item); save('foodDB', foods);
+      foodName.value=''; foodCalories.value=''; foodProtein.value=''; foodIron.value=''; foodCalcium.value=''; foodVitaminC.value=''; foodVitaminA.value='';
+      renderFoodOptions(); renderFoodList();
+      alert('Saved');
+    });
+
+    btnSaveRec.addEventListener('click', ()=>{
+      if(adminStatus.innerText !== 'Unlocked') { alert('Admin locked. Sign in as admin@local to unlock'); return; }
+      const text = recText.value.trim();
+      if(text) { recommendations.custom = text; save('recommendations', recommendations); alert('Recommendation saved'); }
+    });
+
+    btnClearFood.addEventListener('click', ()=>{ foodName.value=''; foodCalories.value=''; foodProtein.value=''; });
+
+    function renderFoodOptions(){
+      foodSelect.innerHTML = '';
+      foods.forEach(f=>{
+        const opt = document.createElement('option');
+        opt.value = f.id; opt.innerText = `${f.name} — ${f.kcal} kcal`;
+        foodSelect.appendChild(opt);
+      });
+    }
+
+    function renderFoodList(query=''){
+      foodList.innerHTML='';
+      const q = query.trim().toLowerCase();
+      foods.filter(f => !q || f.name.toLowerCase().includes(q)).forEach(f=>{
+        const el = document.createElement('div'); el.className='food-item';
+        el.innerHTML = `<div>
+          <div style="font-weight:600">${f.name}</div>
+          <div class="muted" style="font-size:13px">kcal ${f.kcal} • protein ${f.protein}g • iron ${f.iron}mg</div>
+        </div>
+        <div class="action-row">
+          <button class="btn-ghost small" data-id="${f.id}">Add</button>
+          <button class="btn-ghost small" data-id-edit="${f.id}">Edit</button>
+        </div>`;
+        foodList.appendChild(el);
+      });
+      // attach events
+      foodList.querySelectorAll('[data-id]').forEach(b=>{
+        b.addEventListener('click',(ev)=>{
+          const id = ev.target.dataset.id;
+          const f = foods.find(x=>x.id===id);
+          if(f){ foodSelect.value = f.id; servingsInput.value = 1; }
+        });
+      });
+      foodList.querySelectorAll('[data-id-edit]').forEach(b=>{
+        b.addEventListener('click',(ev)=>{
+          const id = ev.target.dataset.idEdit;
+          const f = foods.find(x=>x.id===id);
+          if(!f) return;
+          if(adminStatus.innerText !== 'Unlocked'){ alert('Admin locked. Sign in as admin@local to edit'); return; }
+          // populate admin form for edit (simple: delete old and create new)
+          foodName.value = f.name;
+          foodCalories.value = f.kcal;
+          foodProtein.value = f.protein;
+          foodIron.value = f.iron;
+          foodCalcium.value = f.calcium;
+          foodVitaminC.value = f.vitaminC;
+          foodVitaminA.value = f.vitaminA;
+          // remove
+          foods = foods.filter(x=>x.id!==id); save('foodDB', foods); renderFoodOptions(); renderFoodList();
+        });
+      });
+    }
+
+    btnSearchFood.addEventListener('click', ()=>renderFoodList(searchFood.value));
+
+    // Meals & day storage
+    function getDayStorage(){
+      const key = 'meals_' + todayKey() + (sessions.user ? '_' + sessions.user.email : '_guest');
+      return { key };
+    }
+    function loadDay(){
+      const {key} = getDayStorage();
+      const day = load(key) || [];
+      sessions.meals = day;
+      renderMeals();
+    }
+    function saveDay(){
+      const {key} = getDayStorage();
+      save(key, sessions.meals || []);
+    }
+
+    btnAddToDay.addEventListener('click', ()=>{
+      if(!sessions.user){ alert('Sign in or continue as guest to track meals'); return; }
+      const fid = foodSelect.value;
+      const food = foods.find(f=>f.id===fid);
+      if(!food){ alert('Select a food'); return; }
+      const servings = Math.max( Number(servingsInput.value) || 1, 0.1 );
+      const entry = { id: idGen(), foodId: food.id, name: food.name, servings, date: todayKey() };
+      sessions.meals = sessions.meals || [];
+      sessions.meals.push(entry);
+      saveDay(); renderMeals(); renderSummary();
+      servingsInput.value='';
+    });
+
+    btnClearDay.addEventListener('click', ()=>{
+      if(!confirm('Clear all meals for today?')) return;
+      sessions.meals = []; saveDay(); renderMeals(); renderSummary();
+    });
+
+    function renderMeals(){
+      mealsTable.innerHTML='';
+      recentMeals.innerHTML='';
+      (sessions.meals || []).slice().reverse().forEach(m=>{
+        const f = foods.find(x=>x.id===m.foodId) || {};
+        const kcal = ((f.kcal||0) * m.servings).toFixed(0);
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${m.name}</td>
+          <td>${m.servings}</td>
+          <td>${kcal}</td>
+          <td>${((f.protein||0)*m.servings).toFixed(1)}</td>
+          <td>${((f.iron||0)*m.servings).toFixed(2)}</td>
+          <td>${((f.vitaminC||0)*m.servings).toFixed(1)}</td>
+          <td>${((f.calcium||0)*m.servings).toFixed(0)}</td>
+          <td><button class="btn-ghost small" data-remove="${m.id}">Remove</button></td>`;
+        mealsTable.appendChild(row);
+
+        const rec = document.createElement('div'); rec.className='food-item';
+        rec.innerHTML = `<div>${m.name} <div class="muted" style="font-size:13px">servings: ${m.servings}</div></div>
+          <div><button class="btn-ghost small" data-remove2="${m.id}">Remove</button></div>`;
+        recentMeals.appendChild(rec);
+      });
+
+      // attach remove events
+      document.querySelectorAll('[data-remove]').forEach(b=>{
+        b.addEventListener('click', (ev)=>{
+          const id = ev.target.dataset.remove;
+          sessions.meals = sessions.meals.filter(x=>x.id!==id); saveDay(); renderMeals(); renderSummary();
+        });
+      });
+      document.querySelectorAll('[data-remove2]').forEach(b=>{
+        b.addEventListener('click', (ev)=>{
+          const id = ev.target.dataset.remove2;
+          sessions.meals = sessions.meals.filter(x=>x.id!==id); saveDay(); renderMeals(); renderSummary();
+        });
+      });
+    }
+
+    // summary & analysis
+    function renderSummary(){
+      const ageKey = ageGroupSelect.value || 'adult';
+      const dailyRdi = RDI[ageKey];
+      const totals = { kcal:0, protein:0, iron:0, vitaminC:0, calcium:0, vitaminA:0 };
+      (sessions.meals || []).forEach(m=>{
+        const f = foods.find(x=>x.id===m.foodId) || {};
+        const s = m.servings || 1;
+        totals.kcal += (f.kcal||0)*s;
+        totals.protein += (f.protein||0)*s;
+        totals.iron += (f.iron||0)*s;
+        totals.vitaminC += (f.vitaminC||0)*s;
+        totals.calcium += (f.calcium||0)*s;
+        totals.vitaminA += (f.vitaminA||0)*s;
+      });
+
+      // render small totals on left
+      nutrientTotals.innerHTML = '';
+      const keys = [
+        ['kcal','Calories', 'kcal'],
+        ['protein','Protein (g)','g'],
+        ['iron','Iron (mg)','mg'],
+        ['vitaminC','Vitamin C (mg)','mg'],
+        ['calcium','Calcium (mg)','mg'],
+        ['vitaminA','Vitamin A (µg)','µg']
+      ];
+      keys.forEach(([k,label,unit])=>{
+        const val = (totals[k]||0).toFixed(k==='kcal'?0: k==='iron'?2:1);
+        const el = document.createElement('div'); el.className='food-item';
+        el.innerHTML = `<div><div style="font-weight:600">${label}</div><div class="muted">${val} ${unit}</div></div>
+          <div class="muted">${k!=='kcal' && dailyRdi[k] ? ('RDI ' + (dailyRdi[k]) + ' ' + unit) : ''}</div>`;
+        nutrientTotals.appendChild(el);
+      });
+
+      // summary cards
+      summaryArea.innerHTML = '';
+      Object.keys(dailyRdi).forEach(k=>{
+        const got = totals[k] || 0;
+        const r = dailyRdi[k];
+        const pct = Math.min(100, Math.round((got / r) * 100));
+        const line = document.createElement('div');
+        line.style.marginBottom='10px';
+        line.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:600">${k.toUpperCase()} • ${got.toFixed(k==='iron'?2:1)} / ${r}</div>
+            <div class="${pct>=90?'ok':'critical'}">${pct}%</div>
+          </div>
+          <div class="progress" style="margin-top:6px"><i style="width:${pct}%"></i></div>`;
+        summaryArea.appendChild(line);
+      });
+
+      // alerts
+      alertsDiv.innerHTML = '';
+      const deficitKeys = Object.keys(dailyRdi).filter(k => (totals[k]||0) < dailyRdi[k]*0.75);
+      if(deficitKeys.length===0){
+        alertsDiv.innerHTML = `<div class="success-bg">No major deficits detected. Keep up the varied diet.</div>`;
+      } else {
+        deficitKeys.forEach(k=>{
+          const text = recommendations[k] || recommendations.custom || 'Increase intake of foods rich in this nutrient.';
+          const el = document.createElement('div');
+          el.className = 'danger-bg';
+          el.style.marginBottom='8px';
+          el.innerHTML = `<div style="font-weight:700; margin-bottom:6px">${k.toUpperCase()} likely low</div>
+            <div class="muted">${text}</div>`;
+          alertsDiv.appendChild(el);
+        });
+      }
+    }
+
+    ageGroupSelect.addEventListener('change', ()=>renderSummary());
+
+    // export
+    btnExport.addEventListener('click', ()=>{
+      const payload = {
+        date: todayKey(), user: sessions.user || { displayName:'guest' },
+        meals: sessions.meals || [],
+        summary: 'See UI'
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `report_${todayKey()}.json`; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // add meal quick button
+    btnAddMeal.addEventListener('click', ()=>{
+      // open fooddb tab and auto focus
+      document.querySelector('.tab[data-tab="fooddb"]').click();
+      searchFood.focus();
+    });
+
+    // simple admin unlock: if signed in as admin@local -> unlocked
+    // create a default admin user for demo convenience
+    if(!users['admin@local']){
+      users['admin@local'] = { pass: 'admin', displayName: 'Administrator' };
+      save('users', users);
+    }
+    if(!users['guest@local']){
+      users['guest@local'] = { pass: '', displayName: 'Guest' };
+      save('users', users);
+    }
+
+    // attempt to auto-session if only guest exists
+    if(!sessions.user){ startSession('guest@local'); }
+
+    // watch foods or rec updates saved earlier
+    if(!load('recommendations')) save('recommendations', recommendations);
+
+    // small utilities: re-render food list after editing
+    function refreshAll(){ renderFoodOptions(); renderFoodList(); renderSummary(); }
+
+    // Some keyboard shortcuts for demo:
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); searchFood.focus(); }
+    });
+
+    // Save foods on unload
+    window.addEventListener('beforeunload', ()=>{ save('foodDB', foods); save('recommendations', recommendations); save('users', users); saveDay(); });
+
+  </script>
+</body>
+</html>

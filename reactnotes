@@ -1,0 +1,165 @@
+What is react?
+-> react is a powerfull freamework used to create a dynamic and single page web-application
+ex:myntra,rapido, etc.,
+React is introduced by facebook
+react using the languages are : javascript and XPL
+
+1.vs code or eclipsed 
+2.download and install node
+3.install react
+
+How to create and run a react project : 
+----------------------------------------------------------
+1.Open the folder through vs code
+2.open the terminal in vs code and the installed version of node for that we are using command is node --version
+3.npm create vite@latest(this command use suppose to type in the terminal)
+    3.0 Give the project name(Ex: klerp)
+    3.1 select the frame work......select the real framework
+    3.2 select the language......select javascript language
+4.change your path to current working project for that we are using the command is:cd kluerp(cd singletab)
+5.Install all the packages 
+
+--------------------------------------------------
+what is component in react ?
+components are the building blocks of any project 
+and the components are mutable 
+for every project we may create morethan one component 
+
+component are saved with the extension .jsx
+ex: Student.jsx
+    Faculty.jsx
+first letter in the component must be uppercase
+
+
+
+-------------------------------------------------------------
+-------------------------------------------------------------
+Props:
+ 
+    ->props stands for properties
+    ->props used to transfer the date from parent to child component
+    ->child to parent data transfer is not possible
+    ->child component only perform read operations
+
+   propsdrilling: 
+
+   p->c1->c2
+
+    data transfer from child1 to the child2 component 
+    -------------------------------------------------------
+    example for props: 
+     Parent.jsx code:
+    
+     import Child1 from './Child1'
+
+const Parent = () => {
+  return (
+    <div>
+      <Child1 key1="sanjana" key2="32569"/>
+    </div>
+  )
+}
+
+export default Parent
+
+      Child1.jsx:
+     
+      import React from 'react'
+
+const Child1 = (props) => {
+  return (
+    <div>
+      <h1>{props.key1}</h1>
+      <h2>{props.key2}</h2>
+    </div>
+  )
+}
+
+export default Child1
+----------------------------------------------------
+What is D structuring in the props
+         example : (Child1.jsx)
+import React from 'react'
+
+const Child1 = (props) => {
+    const {key1,key2}=props;
+  return (
+    <div>
+      <h1>{props.key1}</h1>
+      <h2>{props.key2}</h2>
+    </div>
+  )
+}
+
+export default Child1
+------------------------------------------------------
+props drilling: 
+1. to achieve this concept we are using the spread operator(...)
+Parent.jsx code: 
+import Child1 from './Child1'
+
+const Parent = () => {
+  return (
+    <div>
+      <Child1 key1="sanjana" key2="32569"/>
+    </div>
+  )
+}
+
+export default Parent
+Child1.jsx
+import React from 'react'
+import Child2 from './Child2'
+
+const Child1 = (props) => {
+  
+  return (
+    <div>
+      <Child2 {...props}/>
+    </div>
+  )
+}
+
+export default Child1
+
+Child2.jsx
+import React from 'react'
+
+const Child2 = (props) => {
+  return (
+    <div>
+      <h1>{props.key1}</h1>
+      <h1>{props.key2}</h1>
+    </div>
+  )
+}
+
+export default Child2
+---------------------------------------------------------
+How to import Bootstrap properties into the react components :
+   to import bootstrap properties into the react components we use two approaches
+    one way is :
+    npm install bootstrap (int the terminal)
+    another way is:
+    In the indexe.html
+    copy paste the CSS and Js code
+
+    --------------------------------------------------------------
+    ---------------------------------------------------------------
+    Task: create counter.jsx file in components
+------------------------------------------------------------------
+-----------------------------------------------------------------
+What is Routing in React ? 
+-> Navigating from one component to another component is called Routing
+What are predefined component used to implement routing in react?
+-><Route></Route> : used to create a Route
+-><Routes></Routes> : used to Hold the Group pf Route or Encapsulating the Route
+<Link></Link>: used to create a link to the Route:
+<BrowserRouter></BrowserRouter> : used to encapsulate the main component
+<StrictMode>
+
+</StrictMode>
+<Outlet></Outlet>:is used to maintain Heirarchy of the Routes.
+
+***npm install react-router-dom@6**********or 
+npm install react-router-dom 
